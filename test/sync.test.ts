@@ -403,6 +403,29 @@ describe("sync", () => {
     expect(res.workflow_changes).toEqual([".github/workflows/ci.yml"]);
   });
 
+  test("a submodule that moved upstream is not fetched", () => {
+    const sub = join(r.tmp, "sub");
+    git(r.tmp, ["init", "-q", "-b", "main", sub]);
+    commit(sub, "a.txt", "1\n", "sub: one");
+    const allow = ["-c", "protocol.file.allow=always"];
+    git(r.upstream, [...allow, "submodule", "add", "-q", sub, "assets"]);
+    git(r.upstream, ["commit", "-q", "-m", "upstream: add submodule"]);
+    git(r.work, ["fetch", "-q", "upstream"]);
+    git(r.work, ["merge", "-q", "--no-edit", "upstream/main"]);
+    git(r.work, ["push", "-q", "origin", "patched"]);
+    // As the central sync leaves it: the submodule is in the index, its directory is not a repository.
+    writeFileSync(join(r.work, "assets", "stray"), "");
+    commit(sub, "a.txt", "2\n", "sub: two");
+    git(join(r.upstream, "assets"), [...allow, "pull", "-q", "origin", "main"]);
+    git(r.upstream, ["commit", "-q", "-am", "upstream: move submodule"]);
+    const [res, p] = r.cli(["sync"]);
+    expect(p.stderr).not.toContain("submodule");
+    expect(res.outcome).toBe("clean");
+    const [again, p2] = r.cli(["sync"]);
+    expect(p2.stderr).not.toContain("submodule");
+    expect(again.outcome).toBe("clean");
+  });
+
   test("resolve keeps local commits that are not on origin", () => {
     commit(r.upstream, "src/hello.txt", "hi\nworld\n", "upstream: hi");
     r.cli(["sync"]);

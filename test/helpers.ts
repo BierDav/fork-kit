@@ -15,6 +15,9 @@ export const ENV: Record<string, string> = {
   GIT_COMMITTER_EMAIL: "test@example.com",
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
+  // The guard reads these: a CI run for a pull request must not pass on its own.
+  GITHUB_EVENT_PATH: "",
+  GITHUB_HEAD_REF: "",
 };
 
 export function run(cwd: string, cmd: string[], opts: { check?: boolean; env?: Record<string, string> } = {}) {

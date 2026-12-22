@@ -55,6 +55,14 @@ export function identity(): Record<string, string> {
   return { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email };
 }
 
+/**
+ * Fetch refs without following submodules. By default git also fetches a submodule whose commit changed, which
+ * fails where only the manifest is checked out, as in the central sync; fork-kit only needs the superproject.
+ */
+function fetch(args: string[]) {
+  git(["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", ...args]);
+}
+
 /** Return the upstream ref name and commit to track, fetched into UPSTREAM_REF. */
 async function resolveUpstream(m: Manifest, forge: Forge): Promise<[string, string]> {
   let ref: string;
@@ -78,16 +86,16 @@ async function resolveUpstream(m: Manifest, forge: Forge): Promise<[string, stri
   }
   if (!SAFE_REF.test(ref))
     throw new Failure(`upstream ref ${JSON.stringify(ref)} has characters fork-kit does not accept`);
-  git(["fetch", "--quiet", "--no-tags", m.upstreamUrl, `+${src}:${UPSTREAM_REF}`]);
+  fetch([m.upstreamUrl, `+${src}:${UPSTREAM_REF}`]);
   return [ref, git(["rev-parse", `${UPSTREAM_REF}^{commit}`])];
 }
 
 /** Fetch the fork branch and the sync branch from origin. */
 function fetchFork(m: Manifest): [string, string | null] {
-  git(["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${m.branch}:refs/fork-kit-state/fork`]);
+  fetch(["origin", `+refs/heads/${m.branch}:refs/fork-kit-state/fork`]);
   const fork = git(["rev-parse", "refs/fork-kit-state/fork"]);
   if (!git(["ls-remote", "origin", `refs/heads/${m.syncBranch}`])) return [fork, null];
-  git(["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${m.syncBranch}:refs/fork-kit-state/sync`]);
+  fetch(["origin", `+refs/heads/${m.syncBranch}:refs/fork-kit-state/sync`]);
   return [fork, git(["rev-parse", "refs/fork-kit-state/sync"])];
 }
 
